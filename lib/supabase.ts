@@ -48,13 +48,16 @@ export async function updateUserBalance(userId: string, newBalance: number, tota
  * Gửi yêu cầu rút tiền
  */
 export async function createPayoutRequest(payout: any) {
-    // Đảm bảo status là 'Pending' (Viết hoa chữ cái đầu theo enum types.ts)
+    // Đảm bảo status là 'pending' viết thường theo yêu cầu bảo mật/db
     const payload = { 
         ...payout, 
-        status: payout.status || 'Pending' 
+        status: (payout.status || 'pending').toLowerCase() 
     };
     const { error } = await supabase.from('payouts').insert([payload]);
-    if (error) throw error;
+    if (error) {
+        console.error("Lỗi createPayoutRequest:", error);
+        throw error;
+    }
 }
 
 /**
@@ -72,12 +75,12 @@ export async function fetchPayouts(userId?: string) {
 }
 
 /**
- * Lấy thông số tổng quan cho Admin (Dữ liệu thực)
+ * Lấy thông số tổng quan cho Admin
  */
 export async function fetchAdminStats() {
     try {
         const { data: users } = await supabase.from('users').select('balance, total_earnings');
-        const { count: pendingCount } = await supabase.from('payouts').select('*', { count: 'exact', head: true }).eq('status', 'Pending');
+        const { count: pendingCount } = await supabase.from('payouts').select('*', { count: 'exact', head: true }).ilike('status', 'pending');
         const { count: totalTasks } = await supabase.from('tasks').select('*', { count: 'exact', head: true });
 
         const totalUsers = users?.length || 0;

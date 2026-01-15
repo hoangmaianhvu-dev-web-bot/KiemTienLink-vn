@@ -5,7 +5,8 @@ import {
   X, LayoutDashboard, Users, CreditCard, Bell, Settings, 
   ShieldAlert, TrendingUp, Search, MoreVertical, Check, 
   X as XIcon, PlusCircle, Edit, AlertTriangle, 
-  Eye, Send, Trash, Filter, Activity, Save, ArrowLeft, RefreshCw
+  Eye, Send, Trash, Filter, Activity, Save, ArrowLeft, RefreshCw,
+  Music, ToggleLeft, ToggleRight, Globe, Link as LinkIcon
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -22,12 +23,15 @@ interface AdminPanelProps {
   onAddTask: (task: Task) => void;
   onDeleteTask: (id: string) => void;
   onBanUser: (userId: string) => void;
+  musicConfig?: { enabled: boolean, url: string };
+  onUpdateMusicConfig?: (config: { enabled: boolean, url: string }) => void;
 }
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ 
   onClose, stats, members, payouts, securityLogs, tasks, 
   onApprovePayout, onRejectPayout, onBroadcast, 
-  onUpdateTask, onAddTask, onDeleteTask, onBanUser
+  onUpdateTask, onAddTask, onDeleteTask, onBanUser,
+  musicConfig, onUpdateMusicConfig
 }) => {
   const [activeView, setActiveView] = useState<AdminView>(AdminView.OVERVIEW);
   const [isTaskFormOpen, setIsTaskFormOpen] = useState(false);
@@ -36,6 +40,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [rejectionReason, setRejectionReason] = useState('');
   const [notifTitle, setNotifTitle] = useState('');
   const [notifMsg, setNotifMsg] = useState('');
+
+  const [tempMusicConfig, setTempMusicConfig] = useState(musicConfig || { enabled: true, url: '' });
 
   const renderContent = () => {
     switch (activeView) {
@@ -53,7 +59,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="lg:col-span-2 bg-[#1a1f2e] border border-white/5 rounded-[24px] p-6 relative">
                   <h4 className="font-black text-white uppercase tracking-tight mb-6">Biểu đồ tăng trưởng hệ thống</h4>
                   <div className="h-[260px] flex items-end justify-between px-2 pt-10 relative border-b border-white/5">
-                    {/* Reset biểu đồ về 0 (đường kẻ mờ dưới đáy) */}
                     {[1, 2, 3, 4, 5].map((i) => (
                       <div key={i} className="w-[12%] bg-blue-600/5 border-t border-blue-500/10 rounded-t-sm h-[1px]"></div>
                     ))}
@@ -212,6 +217,75 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         );
 
+      case AdminView.SETTINGS:
+        return (
+          <div className="max-w-2xl mx-auto space-y-8 animate-fadeIn">
+            <h3 className="text-xl font-black text-white uppercase text-center tracking-widest">Cấu hình hệ thống</h3>
+            
+            {/* Music Settings Card */}
+            <div className="bg-[#1a1f2e] p-8 rounded-[36px] border border-white/5 space-y-8 shadow-2xl relative overflow-hidden group">
+               <div className="absolute -top-10 -right-10 p-8 opacity-5 group-hover:rotate-12 transition-transform duration-700">
+                  <Music size={160} />
+               </div>
+               
+               <div className="flex items-center justify-between border-b border-white/5 pb-6">
+                 <div>
+                   <h4 className="text-white font-black uppercase tracking-tight flex items-center text-lg">
+                     <div className="w-10 h-10 bg-blue-600/20 rounded-xl flex items-center justify-center mr-4">
+                        <Music size={20} className="text-blue-400" />
+                     </div>
+                     Âm nhạc hệ thống
+                   </h4>
+                   <p className="text-gray-500 text-[10px] mt-1 font-bold uppercase tracking-widest ml-14">Cấu hình trình phát nhạc lofi thư giãn</p>
+                 </div>
+                 <button 
+                   onClick={() => setTempMusicConfig(prev => ({ ...prev, enabled: !prev.enabled }))}
+                   className={`flex items-center px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                     tempMusicConfig.enabled ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30' : 'bg-gray-800 text-gray-500 border border-white/5'
+                   }`}
+                 >
+                   {tempMusicConfig.enabled ? <ToggleRight size={20} className="mr-2" /> : <ToggleLeft size={20} className="mr-2" />}
+                   {tempMusicConfig.enabled ? 'Đang bật' : 'Đang tắt'}
+                 </button>
+               </div>
+
+               <div className="space-y-4">
+                 <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest block ml-1">SoundCloud Track/Playlist URL</label>
+                 <div className="relative group/input">
+                   <div className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center transition-colors group-focus-within/input:bg-blue-600/20">
+                     <LinkIcon className="text-gray-500 group-focus-within/input:text-blue-400 transition-colors" size={18} />
+                   </div>
+                   <input 
+                     value={tempMusicConfig.url} 
+                     onChange={e => setTempMusicConfig(prev => ({ ...prev, url: e.target.value }))}
+                     className="w-full bg-black/20 border border-white/10 rounded-2xl pl-16 pr-6 py-6 text-white focus:border-blue-500 transition-all font-mono text-xs outline-none shadow-inner" 
+                     placeholder="VD: https://api.soundcloud.com/tracks/..." 
+                   />
+                 </div>
+                 <p className="text-[9px] text-gray-500 italic ml-1 leading-relaxed">
+                   Ghi chú: Bạn có thể lấy link từ mã nhúng của SoundCloud để trình phát hoạt động ổn định nhất.
+                 </p>
+               </div>
+
+               <button 
+                 onClick={() => onUpdateMusicConfig?.(tempMusicConfig)}
+                 className="w-full py-6 bg-blue-600 text-white rounded-[24px] font-black uppercase tracking-[0.2em] flex items-center justify-center hover:bg-blue-700 transition-all shadow-xl shadow-blue-900/30 active:scale-95 group/save"
+               >
+                 <Save size={20} className="mr-3 group-hover:scale-110 transition-transform" /> CẬP NHẬT CẤU HÌNH
+               </button>
+            </div>
+
+            {/* Other System Settings (Disabled Placeholder) */}
+            <div className="bg-[#1a1f2e]/50 p-6 rounded-[32px] border border-white/5 flex items-center justify-between opacity-30 grayscale cursor-not-allowed">
+               <div className="flex items-center">
+                  <Globe size={20} className="mr-4 text-gray-400" />
+                  <p className="text-[10px] font-black text-white uppercase tracking-widest">Cấu hình Mail Server & API Gateway</p>
+               </div>
+               <Settings size={18} className="text-gray-500" />
+            </div>
+          </div>
+        );
+
       case AdminView.NOTIFICATIONS:
         return (
           <div className="max-w-xl mx-auto space-y-8 animate-fadeIn">
@@ -254,20 +328,31 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md" onClick={onClose}></div>
       
-      <div className="relative w-full max-w-6xl h-full max-h-[800px] bg-[#0c0e16] rounded-[40px] border border-white/10 shadow-[0_40px_100px_rgba(0,0,0,0.8)] flex flex-col md:flex-row animate-zoomIn overflow-hidden">
+      <div className="relative w-full max-w-6xl h-full max-h-[800px] bg-[#0c0e16] rounded-[48px] border border-white/10 shadow-[0_40px_100px_rgba(0,0,0,0.8)] flex flex-col md:flex-row animate-zoomIn overflow-hidden">
         <div className="w-full md:w-64 bg-[#111420] border-r border-white/5 flex flex-col shrink-0 p-8">
-          <div className="flex items-center mb-10"><div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center mr-3"><Settings className="text-white" size={20}/></div><h2 className="text-sm font-black text-white uppercase tracking-widest">Admin Control</h2></div>
-          <nav className="space-y-1.5 flex-grow">
+          <div className="flex items-center mb-10">
+            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center mr-3 shadow-lg shadow-blue-600/20">
+              <Settings className="text-white" size={20}/>
+            </div>
+            <h2 className="text-[11px] font-black text-white uppercase tracking-[0.2em]">Admin Portal</h2>
+          </div>
+          <nav className="space-y-2 flex-grow">
             <SidebarLink active={activeView === AdminView.OVERVIEW} icon={LayoutDashboard} label="Tổng quát" onClick={() => setActiveView(AdminView.OVERVIEW)} />
-            <SidebarLink active={activeView === AdminView.TASKS_MANAGEMENT} icon={Settings} label="Nhiệm vụ" onClick={() => setActiveView(AdminView.TASKS_MANAGEMENT)} />
+            <SidebarLink active={activeView === AdminView.TASKS_MANAGEMENT} icon={RefreshCw} label="Nhiệm vụ" onClick={() => setActiveView(AdminView.TASKS_MANAGEMENT)} />
             <SidebarLink active={activeView === AdminView.PAYOUTS} icon={CreditCard} label="Duyệt Payout" onClick={() => setActiveView(AdminView.PAYOUTS)} />
             <SidebarLink active={activeView === AdminView.NOTIFICATIONS} icon={Bell} label="Thông báo" onClick={() => setActiveView(AdminView.NOTIFICATIONS)} />
-            <SidebarLink active={activeView === AdminView.SECURITY} icon={ShieldAlert} label="Bảo mật" onClick={() => setActiveView(AdminView.SECURITY)} isDanger />
+            <SidebarLink active={activeView === AdminView.SETTINGS} icon={Settings} label="Cài đặt" onClick={() => setActiveView(AdminView.SETTINGS)} />
+            <div className="pt-6 mt-6 border-t border-white/5">
+                <SidebarLink active={activeView === AdminView.SECURITY} icon={ShieldAlert} label="Bảo mật" onClick={() => setActiveView(AdminView.SECURITY)} isDanger />
+            </div>
           </nav>
-          <button onClick={onClose} className="mt-4 p-4 text-gray-500 hover:text-white uppercase font-black text-[10px] tracking-widest flex items-center"><X size={16} className="mr-2" /> Đóng</button>
+          <button onClick={onClose} className="mt-4 p-4 text-gray-500 hover:text-white uppercase font-black text-[10px] tracking-widest flex items-center transition-colors"><X size={16} className="mr-2" /> Đóng Panel</button>
         </div>
         <div className="flex-grow flex flex-col min-w-0 bg-[#0e111a]">
-          <div className="h-16 border-b border-white/5 flex items-center justify-between px-10 shrink-0"><h3 className="text-white font-black text-lg uppercase tracking-tight">{activeView}</h3><button onClick={onClose} className="text-gray-500 hover:text-white"><X size={20}/></button></div>
+          <div className="h-20 border-b border-white/5 flex items-center justify-between px-10 shrink-0">
+             <h3 className="text-white font-black text-xl uppercase tracking-tight">{activeView}</h3>
+             <button onClick={onClose} className="w-10 h-10 flex items-center justify-center text-gray-500 hover:text-white bg-white/5 rounded-xl hover:bg-white/10 transition-all"><X size={20}/></button>
+          </div>
           <div className="flex-grow overflow-y-auto p-10 custom-scrollbar">{renderContent()}</div>
         </div>
       </div>
@@ -278,17 +363,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 const SummaryCard = ({ label, value, trend, color }: any) => {
   const colors: any = { blue: 'text-blue-400 border-blue-500/20 bg-blue-500/5', emerald: 'text-emerald-400 border-emerald-500/20 bg-emerald-500/5', orange: 'text-orange-400 border-orange-500/20 bg-orange-500/5', red: 'text-red-400 border-red-500/20 bg-red-500/5' };
   return (
-    <div className={`border p-5 rounded-[24px] ${colors[color]}`}>
-      <p className="text-[9px] font-black uppercase tracking-widest mb-1 opacity-60">{label}</p>
-      <p className="text-xl font-black text-white">{value}</p>
-      <p className="text-[8px] font-black uppercase mt-1 opacity-40">{trend}</p>
+    <div className={`border p-6 rounded-[32px] ${colors[color]} transition-all hover:scale-[1.02] hover:shadow-lg`}>
+      <p className="text-[9px] font-black uppercase tracking-widest mb-2 opacity-60">{label}</p>
+      <p className="text-2xl font-black text-white mb-1">{value}</p>
+      <p className="text-[8px] font-black uppercase opacity-40 flex items-center">
+         <Activity size={8} className="mr-1 text-inherit" /> {trend}
+      </p>
     </div>
   );
 };
 
 const SidebarLink = ({ active, icon: Icon, label, onClick, isDanger }: any) => (
-  <button onClick={onClick} className={`w-full flex items-center px-4 py-3 rounded-xl transition-all ${active ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/40' : 'text-gray-500 hover:bg-white/5 hover:text-gray-200'} ${isDanger && !active ? 'hover:text-red-400' : ''}`}>
-    <Icon size={16} className="mr-3" /><span className="text-[10px] font-black uppercase tracking-widest truncate">{label}</span>
+  <button onClick={onClick} className={`w-full flex items-center px-4 py-3.5 rounded-2xl transition-all duration-300 ${active ? 'bg-blue-600 text-white shadow-[0_10px_25px_rgba(37,99,235,0.3)] scale-[1.02]' : 'text-gray-500 hover:bg-white/5 hover:text-gray-200'} ${isDanger && !active ? 'hover:text-red-400 hover:bg-red-500/5' : ''}`}>
+    <Icon size={18} className={`mr-3 transition-transform ${active ? 'scale-110' : ''}`} /><span className="text-[10px] font-black uppercase tracking-widest truncate">{label}</span>
   </button>
 );
 

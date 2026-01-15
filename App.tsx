@@ -16,6 +16,7 @@ import LandingPage from './components/Landing/LandingPage';
 import AuthModal from './components/Auth/AuthModal';
 import FloatingAds from './components/FloatingAds';
 import TaskDetailModal from './components/TaskDetailModal';
+import MusicPlayer from './components/MusicPlayer';
 import { supabase, fetchTasks, fetchPayouts, updateUserBalance, createPayoutRequest, sendLog, fetchAdminStats } from './lib/supabase';
 
 const App: React.FC = () => {
@@ -27,6 +28,12 @@ const App: React.FC = () => {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   
+  // Cấu hình âm nhạc hệ thống - Mặc định theo mã nhúng SoundCloud mới
+  const [musicConfig, setMusicConfig] = useState({
+    enabled: true,
+    url: 'https://api.soundcloud.com/tracks/1744116417'
+  });
+
   const [tasks, setTasks] = useState<Task[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
   const [securityLogs, setSecurityLogs] = useState<SecurityLog[]>([]);
@@ -50,17 +57,25 @@ const App: React.FC = () => {
     rules: t.rules || []
   });
 
-  const mapPayout = (p: any): PayoutRequest => ({
-    id: p.id,
-    userId: p.user_id,
-    userName: p.user_name,
-    amount: p.amount,
-    method: p.method,
-    status: p.status,
-    timestamp: p.created_at || p.timestamp,
-    paymentDetails: p.payment_details || 'Không có thông tin',
-    reason: p.reason
-  });
+  const mapPayout = (p: any): PayoutRequest => {
+    let displayStatus: 'Pending' | 'Success' | 'Rejected' = 'Pending';
+    const dbStatus = (p.status || '').toLowerCase();
+    if (dbStatus === 'success') displayStatus = 'Success';
+    else if (dbStatus === 'rejected') displayStatus = 'Rejected';
+    else displayStatus = 'Pending';
+
+    return {
+      id: p.id,
+      userId: p.user_id,
+      userName: p.user_name,
+      amount: p.amount,
+      method: p.method,
+      status: displayStatus,
+      timestamp: p.created_at || p.timestamp,
+      paymentDetails: p.payment_details || 'Không có thông tin',
+      reason: p.reason
+    };
+  };
 
   const loadAppData = async () => {
     try {
@@ -77,6 +92,11 @@ const App: React.FC = () => {
       
       const { data: notifs, error: notifError } = await supabase.from('notifications').select('*').order('created_at', { ascending: false });
       if (!notifError) setNotifications(notifs || []);
+
+      const { data: config } = await supabase.from('settings').select('*').eq('key', 'music_config').single();
+      if (config) {
+        setMusicConfig(config.value);
+      }
     } catch (err: any) {
       console.error('Lỗi tải dữ liệu:', err?.message || err);
     }
@@ -107,7 +127,6 @@ const App: React.FC = () => {
       name: supabaseUser.name,
       balance: supabaseUser.balance,
       totalEarnings: supabaseUser.total_earnings,
-      tasksCompleted: supabaseUser.tasks_completed,
       isVIP: supabaseUser.is_vip,
       isBanned: supabaseUser.is_banned,
       joinDate: supabaseUser.created_at,
@@ -116,7 +135,8 @@ const App: React.FC = () => {
       bankNumber: supabaseUser.bank_number,
       bankHolder: supabaseUser.bank_holder,
       momoNumber: supabaseUser.momo_number,
-      garenaEmail: supabaseUser.garena_email
+      garenaEmail: supabaseUser.garena_email,
+      tasksCompleted: supabaseUser.tasks_completed
     });
     triggerFlash();
   };
@@ -132,7 +152,7 @@ const App: React.FC = () => {
     try {
       const newBalance = user.balance + task.price;
       const newTotalEarnings = user.totalEarnings + task.price;
-      const newTasksCompleted = user.tasksCompleted + 1;
+      const newTasksCompleted = (user.tasksCompleted || 0) + 1;
 
       await updateUserBalance(user.id, newBalance, newTotalEarnings, newTasksCompleted);
       
@@ -174,7 +194,7 @@ const App: React.FC = () => {
             user_name: user.name, 
             amount, 
             method, 
-            status: 'Pending',
+            status: 'pending',
             payment_details: paymentDetails
           };
           
@@ -193,7 +213,6 @@ const App: React.FC = () => {
       case AppView.PROFILE: return <Profile user={user} onUpdate={async (u) => {
         if (!user) return;
         try {
-          // Đảm bảo cập nhật vào đúng các cột snake_case của Supabase
           const { error } = await supabase.from('users').update({
               name: u.name,
               bank_name: u.bankName,
@@ -207,11 +226,10 @@ const App: React.FC = () => {
               setUser({...u}); 
               alert('Cập nhật hồ sơ thành công!');
           } else {
-              console.error("Lỗi Supabase Update User:", error);
               throw error;
           }
         } catch (err: any) {
-          alert('Lỗi cập nhật: ' + (err.message || 'Vui lòng thử lại'));
+          alert('Lỗi cập nhật hồ sơ: ' + (err.message || 'Vui lòng thử lại'));
         }
       }} />;
       case AppView.SECURITY: return <Security />;
@@ -260,7 +278,7 @@ const App: React.FC = () => {
           securityLogs={securityLogs}
           tasks={tasks}
           onApprovePayout={async (id) => {
-             const { error } = await supabase.from('payouts').update({ status: 'Success' }).eq('id', id);
+             const { error } = await supabase.from('payouts').update({ status: 'success' }).eq('id', id);
              if (!error) {
                 const payoutData = await fetchPayouts();
                 setPayouts((payoutData || []).map(mapPayout));
@@ -269,8 +287,7 @@ const App: React.FC = () => {
              }
           }}
           onRejectPayout={async (id, reason) => {
-             // Cập nhật lý do từ chối vào cột 'reason'
-             const { error } = await supabase.from('payouts').update({ status: 'Rejected', reason: reason }).eq('id', id);
+             const { error } = await supabase.from('payouts').update({ status: 'rejected', reason: reason }).eq('id', id);
              if (!error) {
                 const payoutData = await fetchPayouts();
                 setPayouts((payoutData || []).map(mapPayout));
@@ -316,6 +333,12 @@ const App: React.FC = () => {
              setTasks((taskData || []).map(mapTask).sort((a, b) => b.price - a.price));
           }}
           onBanUser={(userId) => alert(`Khóa tài khoản: ${userId}`)}
+          musicConfig={musicConfig}
+          onUpdateMusicConfig={async (config) => {
+             setMusicConfig(config);
+             await supabase.from('settings').upsert({ key: 'music_config', value: config }, { onConflict: 'key' });
+             alert('Đã cập nhật cấu hình âm nhạc hệ thống!');
+          }}
         />
       )}
 
@@ -329,6 +352,8 @@ const App: React.FC = () => {
       )}
       
       {isLoggedIn && <FloatingAds />}
+
+      <MusicPlayer embedUrl={musicConfig.url} isEnabled={musicConfig.enabled} />
     </div>
   );
 };

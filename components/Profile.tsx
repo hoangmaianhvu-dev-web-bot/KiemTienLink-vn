@@ -12,7 +12,7 @@ const Profile: React.FC<ProfileProps> = ({ user, onUpdate }) => {
   const [formData, setFormData] = useState<User>(user);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Quan trọng: Đồng bộ lại formData khi prop user thay đổi (sau khi lưu thành công ở App.tsx)
+  // Quan trọng: Đồng bộ lại formData khi prop user thay đổi (đặc biệt sau khi onUpdate hoàn tất)
   useEffect(() => {
     setFormData(user);
     setIsSaving(false);
@@ -20,10 +20,14 @@ const Profile: React.FC<ProfileProps> = ({ user, onUpdate }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
+    
     setIsSaving(true);
     try {
       await onUpdate(formData);
+      // setIsSaving(false) sẽ được gọi trong useEffect khi user prop thay đổi
     } catch (err) {
+      console.error("Lỗi khi lưu profile:", err);
       setIsSaving(false);
     }
   };
